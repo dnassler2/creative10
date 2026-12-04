@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dual Creative Coding Showcase</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            background: #111;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: row;
+            /* Default: side-by-side */
+            height: 100dvh;
+            /* dvh handles mobile browser address bars properly */
+            width: 100vw;
+        }
+
+        /* Desktop manual vertical override */
+        .container.vertical {
+            flex-direction: column;
+        }
+
+        .frame-wrapper {
+            flex: 1;
+            position: relative;
+            min-width: 0;
+            min-height: 0;
+        }
+
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: block;
+        }
+
+        .divider {
+            background: #2a2a2a;
+            flex-shrink: 0;
+        }
+
+        /* Horizontal layout divider */
+        .container:not(.vertical) .divider {
+            width: 4px;
+            height: 100%;
+        }
+
+        /* Vertical layout divider */
+        .container.vertical .divider {
+            width: 100%;
+            height: 4px;
+        }
+
+        /* Floating controls container (bottom-right) */
+        .controls {
+            position: fixed;
+            bottom: 16px;
+            right: 16px;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: opacity 0.3s ease;
+        }
+
+        .controls.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* Floating action buttons */
+        .control-btn {
+            background: rgba(20, 20, 20, 0.85);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 8px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            cursor: pointer;
+            backdrop-filter: blur(6px);
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        .control-btn:hover {
+            background: rgba(50, 50, 50, 0.95);
+        }
+
+        .control-btn:active {
+            transform: scale(0.96);
+        }
+
+        /* URL settings popover */
+        .url-modal {
+            position: fixed;
+            bottom: 62px;
+            right: 16px;
+            z-index: 101;
+            width: min(360px, calc(100vw - 32px));
+            background: rgba(24, 24, 24, 0.95);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 12px;
+            padding: 16px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+            display: none;
+        }
+
+        .url-modal.open {
+            display: block;
+        }
+
+        .url-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+
+        .url-modal-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin: 0;
+        }
+
+        .url-modal-close {
+            background: none;
+            border: none;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 18px;
+            line-height: 1;
+            cursor: pointer;
+            padding: 2px 6px;
+        }
+
+        .url-modal-close:hover {
+            color: #fff;
+        }
+
+        .url-field {
+            margin-bottom: 10px;
+        }
+
+        .url-field label {
+            display: block;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.75);
+            margin-bottom: 4px;
+        }
+
+        .url-field input {
+            width: 100%;
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+            font-size: 13px;
+            outline: none;
+        }
+
+        .url-field input:focus {
+            border-color: rgba(255, 255, 255, 0.5);
+        }
+
+        .url-error {
+            color: #ff7b7b;
+            font-size: 12px;
+            margin: 4px 0 10px;
+            min-height: 16px;
+        }
+
+        .url-modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        .url-modal-actions button {
+            padding: 7px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            cursor: pointer;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+        }
+
+        .url-modal-actions button:hover {
+            background: rgba(255, 255, 255, 0.16);
+        }
+
+        .url-modal-actions button.primary {
+            background: #fff;
+            color: #111;
+            border-color: #fff;
+            font-weight: 600;
+        }
+
+        .url-modal-actions button.primary:hover {
+            background: #e6e6e6;
+        }
+
+        /* MOBILE PORTRAIT: Force vertical stack & hide desktop toggle */
+        @media (max-width: 768px) and (orientation: portrait) {
+            .container {
+                flex-direction: column !important;
+            }
+
+            .divider {
+                width: 100% !important;
+                height: 4px !important;
+            }
+
+            .layout-toggle {
+                display: none;
+            }
+        }
+
+        /* MOBILE LANDSCAPE: Force horizontal side-by-side & hide desktop toggle */
+        @media (max-height: 500px) and (orientation: landscape) {
+            .container {
+                flex-direction: row !important;
+            }
+
+            .divider {
+                width: 4px !important;
+                height: 100% !important;
+            }
+
+            .layout-toggle {
+                display: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="controls" id="controls">
+        <button class="control-btn" id="editUrlsBtn" title="Edit App URLs">
+            Edit URLs
+        </button>
+        <button class="control-btn layout-toggle" id="toggleBtn" title="Switch Split Orientation">
+            Switch to Stacked
+        </button>
+    </div>
+
+    <div class="url-modal" id="urlModal" role="dialog" aria-modal="true" aria-labelledby="urlModalTitle">
+        <div class="url-modal-header">
+            <h2 class="url-modal-title" id="urlModalTitle">Edit App URLs</h2>
+            <button class="url-modal-close" id="closeModalBtn" type="button" aria-label="Close">&times;</button>
+        </div>
+        <form id="urlForm" novalidate>
+            <div class="url-field">
+                <label for="app1Input">App 1 URL</label>
+                <input id="app1Input" type="url" placeholder="https://example.com/app1" required>
+            </div>
+            <div class="url-field">
+                <label for="app2Input">App 2 URL</label>
+                <input id="app2Input" type="url" placeholder="https://example.com/app2" required>
+            </div>
+            <div class="url-error" id="urlError" role="alert"></div>
+            <div class="url-modal-actions">
+                <button type="button" id="resetUrlsBtn">Reset</button>
+                <button type="submit" class="primary">Apply</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="container" id="appContainer">
+        <div class="frame-wrapper">
+            <iframe id="app1Frame" src="https://dnassler2.github.io/creative2/" title="Creative Coding App 1"
+                allow="autoplay; microphone; camera; fullscreen"></iframe>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="frame-wrapper">
+            <iframe id="app2Frame" src="https://dnassler2.github.io/creative4/" title="Creative Coding App 2"
+                allow="autoplay; microphone; camera; fullscreen"></iframe>
+        </div>
+    </div>
+
+    <script>
+        const DEFAULT_URLS = {
+            app1: 'https://dnassler2.github.io/creative2/',
+            app2: 'https://dnassler2.github.io/creative4/'
+        };
+        const STORAGE_KEYS = {
+            app1: 'creative10.app1',
+            app2: 'creative10.app2'
+        };
+
+        const container = document.getElementById('appContainer');
+        const controls = document.getElementById('controls');
+        const toggleBtn = document.getElementById('toggleBtn');
+        const editUrlsBtn = document.getElementById('editUrlsBtn');
+        const urlModal = document.getElementById('urlModal');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const urlForm = document.getElementById('urlForm');
+        const app1Input = document.getElementById('app1Input');
+        const app2Input = document.getElementById('app2Input');
+        const urlError = document.getElementById('urlError');
+        const resetUrlsBtn = document.getElementById('resetUrlsBtn');
+        const app1Frame = document.getElementById('app1Frame');
+        const app2Frame = document.getElementById('app2Frame');
+
+        function sanitizeUrl(raw) {
+            if (!raw || !raw.trim()) return null;
+            try {
+                const parsed = new URL(raw.trim(), window.location.href);
+                if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                    return parsed.href;
+                }
+            } catch (_) {
+                return null;
+            }
+            return null;
+        }
+
+        function loadInitialUrls() {
+            const params = new URLSearchParams(window.location.search);
+            const app1 = sanitizeUrl(params.get('app1'))
+                || sanitizeUrl(localStorage.getItem(STORAGE_KEYS.app1))
+                || DEFAULT_URLS.app1;
+            const app2 = sanitizeUrl(params.get('app2'))
+                || sanitizeUrl(localStorage.getItem(STORAGE_KEYS.app2))
+                || DEFAULT_URLS.app2;
+            return { app1, app2 };
+        }
+
+        function applyUrls(app1, app2, { persist = true, updateQuery = true } = {}) {
+            if (app1Frame.src !== app1) app1Frame.src = app1;
+            if (app2Frame.src !== app2) app2Frame.src = app2;
+
+            if (persist) {
+                localStorage.setItem(STORAGE_KEYS.app1, app1);
+                localStorage.setItem(STORAGE_KEYS.app2, app2);
+            }
+
+            if (updateQuery) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('app1', app1);
+                url.searchParams.set('app2', app2);
+                window.history.replaceState({}, '', url);
+            }
+        }
+
+        const initialUrls = loadInitialUrls();
+        applyUrls(initialUrls.app1, initialUrls.app2, { persist: false, updateQuery: false });
+
+        let hideTimeout;
+        let isHoveringControls = false;
+        let isModalOpen = false;
+
+        function scheduleHide() {
+            clearTimeout(hideTimeout);
+            hideTimeout = setTimeout(() => {
+                if (!isHoveringControls && !isModalOpen) {
+                    controls.classList.add('hidden');
+                }
+            }, 2000);
+        }
+
+        function showControlsAndResetTimer() {
+            controls.classList.remove('hidden');
+            scheduleHide();
+        }
+
+        window.addEventListener('mousemove', showControlsAndResetTimer, { passive: true });
+
+        controls.addEventListener('mouseenter', () => {
+            isHoveringControls = true;
+            controls.classList.remove('hidden');
+            clearTimeout(hideTimeout);
+        });
+
+        controls.addEventListener('mouseleave', () => {
+            isHoveringControls = false;
+            scheduleHide();
+        });
+
+        function openModal() {
+            app1Input.value = app1Frame.src;
+            app2Input.value = app2Frame.src;
+            urlError.textContent = '';
+            urlModal.classList.add('open');
+            isModalOpen = true;
+            controls.classList.remove('hidden');
+            clearTimeout(hideTimeout);
+            app1Input.focus();
+        }
+
+        function closeModal() {
+            urlModal.classList.remove('open');
+            isModalOpen = false;
+            scheduleHide();
+        }
+
+        editUrlsBtn.addEventListener('click', () => {
+            if (isModalOpen) {
+                closeModal();
+            } else {
+                openModal();
+            }
+        });
+
+        closeModalBtn.addEventListener('click', closeModal);
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && isModalOpen) {
+                closeModal();
+            }
+        });
+
+        urlForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const next1 = sanitizeUrl(app1Input.value);
+            const next2 = sanitizeUrl(app2Input.value);
+            if (!next1 || !next2) {
+                urlError.textContent = 'Please enter valid http(s) URLs for both apps.';
+                return;
+            }
+            applyUrls(next1, next2);
+            closeModal();
+        });
+
+        resetUrlsBtn.addEventListener('click', () => {
+            localStorage.removeItem(STORAGE_KEYS.app1);
+            localStorage.removeItem(STORAGE_KEYS.app2);
+            const url = new URL(window.location.href);
+            url.searchParams.delete('app1');
+            url.searchParams.delete('app2');
+            window.history.replaceState({}, '', url);
+            applyUrls(DEFAULT_URLS.app1, DEFAULT_URLS.app2, { persist: false, updateQuery: false });
+            closeModal();
+        });
+
+        scheduleHide();
+
+        toggleBtn.addEventListener('click', () => {
+            const isVertical = container.classList.toggle('vertical');
+            toggleBtn.textContent = isVertical ? 'Switch to Side-by-Side' : 'Switch to Stacked';
+
+            // Trigger a resize event inside the iframes in case your creative coding canvases 
+            // (p5.js, Three.js, Canvas API) rely on window.onresize to adjust dimensions
+            window.dispatchEvent(new Event('resize'));
+        });
+    </script>
+
+</body>
+
+</html>
