@@ -253,6 +253,9 @@
 <body>
 
     <div class="controls" id="controls">
+        <button class="control-btn" id="copyLinkBtn" title="Copy Shareable Link">
+            Copy Link
+        </button>
         <button class="control-btn" id="editUrlsBtn" title="Edit App URLs">
             Edit URLs
         </button>
@@ -310,6 +313,7 @@
         const container = document.getElementById('appContainer');
         const controls = document.getElementById('controls');
         const toggleBtn = document.getElementById('toggleBtn');
+        const copyLinkBtn = document.getElementById('copyLinkBtn');
         const editUrlsBtn = document.getElementById('editUrlsBtn');
         const urlModal = document.getElementById('urlModal');
         const closeModalBtn = document.getElementById('closeModalBtn');
@@ -345,6 +349,13 @@
             return { app1, app2 };
         }
 
+        function buildShareUrl(app1 = app1Frame.src, app2 = app2Frame.src) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('app1', app1);
+            url.searchParams.set('app2', app2);
+            return url;
+        }
+
         function applyUrls(app1, app2, { persist = true, updateQuery = true } = {}) {
             if (app1Frame.src !== app1) app1Frame.src = app1;
             if (app2Frame.src !== app2) app2Frame.src = app2;
@@ -355,15 +366,17 @@
             }
 
             if (updateQuery) {
-                const url = new URL(window.location.href);
-                url.searchParams.set('app1', app1);
-                url.searchParams.set('app2', app2);
-                window.history.replaceState({}, '', url);
+                try {
+                    window.history.replaceState({}, '', buildShareUrl(app1, app2));
+                } catch (_) {
+                    // Ignore history errors in restricted contexts (e.g., some file:// origins)
+                }
             }
         }
 
         const initialUrls = loadInitialUrls();
-        applyUrls(initialUrls.app1, initialUrls.app2, { persist: false, updateQuery: false });
+        const hasCustomUrls = initialUrls.app1 !== DEFAULT_URLS.app1 || initialUrls.app2 !== DEFAULT_URLS.app2;
+        applyUrls(initialUrls.app1, initialUrls.app2, { persist: false, updateQuery: hasCustomUrls });
 
         let hideTimeout;
         let isHoveringControls = false;
@@ -412,6 +425,22 @@
             isModalOpen = false;
             scheduleHide();
         }
+
+        let copyFeedbackTimeout;
+        copyLinkBtn.addEventListener('click', async () => {
+            const shareUrl = buildShareUrl().href;
+            try {
+                await navigator.clipboard.writeText(shareUrl);
+                copyLinkBtn.textContent = 'Copied!';
+            } catch (_) {
+                window.prompt('Copy this shareable link:', shareUrl);
+                return;
+            }
+            clearTimeout(copyFeedbackTimeout);
+            copyFeedbackTimeout = setTimeout(() => {
+                copyLinkBtn.textContent = 'Copy Link';
+            }, 1500);
+        });
 
         editUrlsBtn.addEventListener('click', () => {
             if (isModalOpen) {
